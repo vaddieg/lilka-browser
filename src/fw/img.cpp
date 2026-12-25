@@ -141,7 +141,12 @@ static uint16_t* decodeJpegFallback(const std::string& data, int& w, int& h) {
     g_jpg.out = buf; g_jpg.w = sw; g_jpg.h = sh;
     int rc = j->decode(0, 0, 0);
     j->close(); delete j;
-    if (rc == 0) { Serial.printf("[img] jpeg decode fail\n"); heap_caps_free(buf); return nullptr; }
+    if (rc == 0) {
+        Serial.printf("[img] jpeg decode fail\n");
+        g_jpg.out = nullptr;  // clear dangling pointer before freeing
+        heap_caps_free(buf);
+        return nullptr;
+    }
     w = sw; h = sh;
     return buf;
 }
@@ -231,7 +236,12 @@ static uint16_t* decodePng(const std::string& data, int& w, int& h) {
     g_png.out = buf; g_png.w = sw; g_png.h = sh;
     int rc = p->decode(nullptr, PNG_CHECK_CRC);
     p->close(); delete p;
-    if (rc != 0) { Serial.printf("[img] png decode rc=%d\n", rc); heap_caps_free(buf); return nullptr; }
+    if (rc != 0) {
+        Serial.printf("[img] png decode rc=%d\n", rc);
+        g_png.out = nullptr;  // clear dangling pointer before freeing
+        heap_caps_free(buf);
+        return nullptr;
+    }
     w = sw; h = sh;
     return buf;
 }

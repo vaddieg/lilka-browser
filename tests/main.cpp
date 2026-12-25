@@ -189,6 +189,19 @@ void test_checkboxes() {
     CHECK(pg4.blocks[0].text == "Agree to terms");
 }
 
+void test_attr_entities() {
+    // Attribute values must decode HTML entities (named + numeric), not just &amp;.
+    Page pg = parse("<a href=\"?q=hello&amp;world\">amp</a>"
+                    "<a href=\"?q=&#x41;&#66;\">numeric</a>"
+                    "<a href=\"?q=&lt;tag&gt;\">named</a>"
+                    "<a href=\"?q=&quot;quoted&quot;\">quot</a>");
+    CHECK(pg.blocks.size() >= 4);
+    CHECK(pg.blocks[0].href == "?q=hello&world");
+    CHECK(pg.blocks[1].href == "?q=AB");
+    CHECK(pg.blocks[2].href == "?q=<tag>");
+    CHECK(pg.blocks[3].href == "?q=\"quoted\"");
+}
+
 void test_disclosure_toggle() {
     // A checkbox/radio with role="button" is a CSS-only disclosure toggle
     // (Wikipedia mobile sidebar) and must be skipped, not shown as a checkbox.
@@ -425,6 +438,7 @@ int main(int argc, char** argv) {
     test_textarea();
     test_submit_button_no_text();
     test_checkboxes();
+    test_attr_entities();
     test_disclosure_toggle();
     test_tables();
     test_table_links();

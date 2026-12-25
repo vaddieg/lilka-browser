@@ -46,18 +46,47 @@ void appendUtf8(std::string& out, unsigned code) {
 }
 
 // extract value of attribute `name` from lowercased raw tag body
-// decode &amp;/&#..; in an extracted attribute value (used for hrefs)
-std::string unescapeAttr(std::string v) {
+// Decode HTML entities in an extracted attribute value (used for hrefs,
+// aria-labels, form actions, etc.). Handles named entities (&amp;, &lt;,
+// &quot;, …) and numeric ones (&#65;, &#x41;). Mirrors Parser::entity() but
+// works on a standalone string.
+std::string unescapeAttr(const std::string& v) {
     std::string out;
     out.reserve(v.size());
     size_t i = 0;
     while (i < v.size()) {
-        if (v[i] == '&') {
-            size_t j = i + 1;
-            while (j < v.size() && v[j] != ';' && j - i < 12) j++;
-            if (j < v.size() && v[j] == ';') {
-                std::string e = v.substr(i + 1, j - i - 1);
-                if (e == "amp") { out += '&'; i = j + 1; continue; } }
+        if (v[i] != '&') { out += v[i++]; continue; }
+        // numeric: &#...; or &#x...;
+        if (i + 1 < v.size() && v[i + 1] == '#') {
+            unsigned code = 0;
+            size_t j = i + 2;
+            bool hex = (j < v.size() && (v[j] == 'x' || v[j] == 'X'));
+            if (hex) j++;
+            size_t digits = 0;
+            while (j < v.size() && digits < 8 && std::isxdigit((unsigned char)v[j])) {
+                char c = v[j];
+                int d;
+                if (c >= '0' && c <= '9') d = c - '0';
+                else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+                else d = c - 'A' + 10;
+                code = code * (hex ? 16 : 10) + (unsigned)d;
+                j++; digits++;
+            }
+            if (digits > 0) {
+                appendUtf8(out, code);
+                i = (j < v.size() && v[j] == ';') ? j + 1 : j;
+                continue;
+            }
+            // not a valid numeric entity — emit literally
+            out += v[i++];
+            continue;
+        }
+        // named: &name;
+        size_t j = i + 1;
+        while (j < v.size() && v[j] != ';' && j - i < 16) j++;
+        if (j < v.size() && v[j] == ';') {
+            const char* r = namedEntity(v.data() + i + 1, j - i - 1);
+            if (r) { out += r; i = j + 1; continue; }
         }
         out += v[i++];
     }
